@@ -1,7 +1,6 @@
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -10,11 +9,10 @@ public class MinerExercise {
     public static void main(String[] args) throws Exception {
 
         ExecutorService executor = Executors.newFixedThreadPool(3);
+        ExecutorCompletionService<MinerResult> completionService = new ExecutorCompletionService<>(executor);
 
         int numberOfMiners = 5;
         int bucketCapacity = 100;
-
-        List<Future<MinerResult>> results = new ArrayList<>();
 
         for (int minerId = 1; minerId <= numberOfMiners; minerId++) {
             int finalMinerId = minerId;
@@ -33,7 +31,7 @@ public class MinerExercise {
                     totalGold += gold;
                     strikes++;
 
-                    System.out.println("Miner " + finalMinerId + " struck and found " + gold + " gold (total=" + totalGold + ")");
+                    System.out.println("Miner " + finalMinerId + " found " + gold + " gold. Total: " + totalGold);
                 }
 
                 long endTime = System.currentTimeMillis();
@@ -42,22 +40,18 @@ public class MinerExercise {
                 return new MinerResult(finalMinerId, totalGold, strikes, duration);
             };
 
-            Future<MinerResult> result = executor.submit(miner);
-            results.add(result);
+            completionService.submit(miner);
         }
 
-        for (Future<MinerResult> future : results) {
-            MinerResult result = future.get();
+        Future<MinerResult> firstFinished = completionService.take();
+        MinerResult winner = firstFinished.get();
 
-            System.out.println(
-                    "Miner " + result.getMinerId()
-                            + " finished with " + result.getTotalGold()
-                            + " gold after " + result.getStrikes()
-                            + " strikes"
-                            + " (took " + result.getDuration() + " ms)"
-            );
-        }
+        System.out.println();
+        System.out.println("Winner: Miner " + winner.getMinerId());
+        System.out.println("Gold: " + winner.getTotalGold());
+        System.out.println("Strikes: " + winner.getStrikes());
+        System.out.println("Time: " + winner.getDuration() + " ms");
 
-        executor.shutdown();
+        executor.shutdownNow();
     }
 }
